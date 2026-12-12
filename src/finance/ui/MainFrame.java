@@ -40,11 +40,29 @@ public class MainFrame extends JFrame{
       buttonSpace.add(buttonboxes);
       
       
+      Container mainBoard = getContentPane();
+      ReportPanel report = new ReportPanel();
       
       
+      transactionsButton.addActionListener(e -> {
+         JOptionPane.showMessageDialog(this, "You clicked Transactions");
+      });
       
+      budgetsButton.addActionListener(e -> {
+         JOptionPane.showMessageDialog(this, "You clicked budgets");
+      });
       
+      reportsButton.addActionListener(e -> {
+         setContentPane(report);
+         revalidate();
+         repaint();
+      });
       
+      report.getBackButton().addActionListener(e->{
+         setContentPane(mainBoard);
+         revalidate();
+         repaint();
+      });
       
       
       
