@@ -9,49 +9,63 @@ import javax.swing.table.*;
 
 public class BudgetPanel extends JPanel{
     private final BudgetService budgetService;
-    private Budget selectedBudget;
-    private ArrayList<Budget> rows = new ArrayList<>();
-    private final JComboBox<String> categoryBox = new JComboBox<>(new String[]{"Education", "Household Bills", "Leisure", "Custom"});
-    private final JTextField customCategory = new JTextField(14);
+    private final JComboBox<String> categoryBox = new JComboBox<>(new String[]{"Education", "Household Bills", "Leisure"});
     private final JTextField limitField = new JTextField(10);
     private final JComboBox<String> monthBox = new JComboBox<>();
     private final JComboBox<Integer> yearBox = new JComboBox<>();
     private final JComboBox<String> viewMonth = new JComboBox<>();
     private final JButton add = new JButton("Add");
-    private final JButton update = new JButton("Update");
     private final JButton delete = new JButton("Delete");
-    private final DefaultTableModel table = new DefaultTableModel(new String[]{"Category", "Limit", "Remaining"}, 0) {
-        @Override
-        public boolean isCellEditable(int row, int column) {
-            return false;
-        }
-    };
+    private final JLabel summary = new JLabel("", SwingConstants.CENTER);
+    private final DefaultTableModel table = new DefaultTableModel(new String[]{"Category", "Limit", "Remaining"}, 0);
     private final JTable budgetTable = new JTable(table);
-    private final JLabel totalBudget = new JLabel();
-    private final JLabel totalSpent = new JLabel();
-    private final JLabel totalRemaining = new JLabel();
+    private ArrayList<Budget> rows = new ArrayList<>();
     private ArrayList<String> previousAlerts = new ArrayList<>();
 
     public BudgetPanel(BudgetService budgetService){
         this.budgetService = budgetService;
-        setLayout(new BorderLayout(12, 16));
-        setBorder(BorderFactory.createEmptyBorder(18, 24, 18, 24));
+        setLayout(new BorderLayout(10, 12));
+        setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
         setupDates();
-        setupForm();
-        setupTable();
-        setupSummary();
+        categoryBox.setEditable(true);
+        JLabel title = new JLabel("Budgets", SwingConstants.CENTER);
+        title.setFont(title.getFont().deriveFont(Font.BOLD, 28f));
 
-        add.addActionListener(e -> saveBudget(false));
-        update.addActionListener(e -> saveBudget(true));
-        delete.addActionListener(e -> deleteBudget());
+        JPanel top = new JPanel(new GridLayout(0, 1, 0, 5));
+        top.add(title);
+        top.add(row(new JLabel("Choose or type category"), categoryBox, new JLabel("Limit (PHP)"), limitField));
+        top.add(row(new JLabel("Budget year"), yearBox, new JLabel("Month"), monthBox));
+        top.add(row(add, delete));
+        top.add(row(new JLabel("Showing budgets for"), viewMonth));
+        add(top, BorderLayout.NORTH);
+        setupTable();
+        add(new JScrollPane(budgetTable), BorderLayout.CENTER);
+        add(summary, BorderLayout.SOUTH);
+
+        add.addActionListener(e -> addBudget());
+        delete.addActionListener(e -> {
+            budgetService.deleteBudget(rows.get(budgetTable.getSelectedRow()));
+            refreshView();
+        });
         viewMonth.addActionListener(e -> refreshView());
         addHierarchyListener(e -> {
-            if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0
-                    && isShowing()){
+            if((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()){
                 refreshView();
             }
         });
         refreshView();
+    }
+
+    private JPanel row(Component... controls){
+        JPanel panel = new JPanel();
+        for(Component control : controls){
+            panel.add(control);
+        }
+        return panel;
+    }
+
+    private String currentMonth(){
+        return String.format(Locale.ROOT, "%tY-%<tm", Calendar.getInstance());
     }
 
     private void setupDates(){
@@ -61,17 +75,28 @@ public class BudgetPanel extends JPanel{
         }
         for(int y = year; y <= year + 5; y++){
             yearBox.addItem(y);
-            for(int m = 0; m < 12; m++){
-                viewMonth.addItem(y + "-" + monthBox.getItemAt(m));
+            for(int i = 0; i < 12; i++){
+                viewMonth.addItem(y + "-" + monthBox.getItemAt(i));
             }
         }
         viewMonth.setSelectedItem(currentMonth());
     }
 
-    private String currentMonth(){
-        Calendar today = Calendar.getInstance();
-        int monthIndex = today.get(Calendar.MONTH);
-        return today.get(Calendar.YEAR) + "-" + monthBox.getItemAt(monthIndex);
+    private void setupTable(){
+        budgetTable.setDefaultEditor(Object.class, null);
+        budgetTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        budgetTable.setRowHeight(28);
+        budgetTable.getTableHeader().setReorderingAllowed(false);
+        budgetTable.getColumnModel().getColumn(2).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            protected void setValue(Object value){
+                double remaining = (double) value;
+                setText(money(remaining));
+                setForeground(remaining <= 0 ? new Color(180, 0, 0) : budgetTable.getForeground());
+            }
+        });
+        budgetTable.getSelectionModel().addListSelectionListener(e ->
+                delete.setEnabled(budgetTable.getSelectedRow() >= 0));
     }
 
     private void selectMonth(String month){
@@ -79,13 +104,73 @@ public class BudgetPanel extends JPanel{
         monthBox.setSelectedItem(month.substring(5));
     }
 
-    private void setupForm(){
-        JPanel top = new JPanel(new GridLayout(0, 1, 0, 8));
-        JLabel title = new JLabel("Budgets", SwingConstants.CENTER);
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 30f));
-        top.add(title);
+    private Budget readBudget(){
+        String category = categoryBox.getEditor().getItem().toString().trim();
+        String month = yearBox.getSelectedItem() + "-" + monthBox.getSelectedItem();
+        String amount = limitField.getText().trim();
+        if(category.isEmpty()){
+            throw new IllegalArgumentException("Enter a category.");
+        }
+        if(month.compareTo(currentMonth()) < 0){
+            throw new IllegalArgumentException("Choose the current month or a future month.");
+        }
+        if(!amount.matches("[0-9]+([.][0-9]+)?")){
+            throw new IllegalArgumentException("Enter a nonnegative amount, such as 500.50.");
+        }
+        double limit = Double.parseDouble(amount);
+        if(limit * 100 >= Long.MAX_VALUE){
+            throw new IllegalArgumentException("The limit is too large.");
+        }
+        return new Budget(category, Math.round(limit * 100) / 100.0, month);
+    }
 
-        JPanel inputPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 4));
-        inputPanel.add(new JLabel("Category"));
-        inputPanel.add(categoryBox);
-        inputPanel.add(customCategory);
+    private void addBudget(){
+        try{
+            Budget budget = readBudget();
+            budgetService.addBudget(budget);
+            viewMonth.setSelectedItem(budget.getMonth());
+        }catch(IllegalArgumentException error){
+            JOptionPane.showMessageDialog(this, error.getMessage(), "Budget", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private String money(double amount){
+        return String.format(Locale.US, "\u20B1%,.2f", amount);
+    }
+
+    public void refreshView(){
+        String month = (String) viewMonth.getSelectedItem();
+        budgetTable.clearSelection();
+        table.setRowCount(0);
+        delete.setEnabled(false);
+        categoryBox.setSelectedIndex(0);
+        categoryBox.getEditor().setItem(categoryBox.getItemAt(0));
+        limitField.setText("");
+        selectMonth(month);
+
+        rows = budgetService.getBudgetsForMonth(month);
+        ArrayList<String> alerts = new ArrayList<>();
+        for(Budget budget : rows){
+            double remaining = budgetService.calculateRemaining(budget);
+            String category = budget.getCategory();
+            table.addRow(new Object[]{category, money(budget.getLimit()), remaining});
+            if(remaining == 0){
+                alerts.add(month + " - " + category + " reached its limit.");
+            }else if(remaining < 0){
+                alerts.add(month + " - " + category + " is over budget by " + money(-remaining) + ".");
+            }
+        }
+        summary.setText("Budget: " + money(budgetService.getTotalBudget(month))
+                        + "      Spent: " + money(budgetService.getTotalExpenses(month))
+                        + "      Remaining: " + money(budgetService.getTotalRemaining(month)));
+
+        if(isShowing()){
+            ArrayList<String> newAlerts = new ArrayList<>(alerts);
+            newAlerts.removeAll(previousAlerts);
+            previousAlerts = alerts;
+            if(!newAlerts.isEmpty()){
+                JOptionPane.showMessageDialog(this, String.join("\n", newAlerts),"Budget alert", JOptionPane.WARNING_MESSAGE);
+            }
+        }
+    }
+}
