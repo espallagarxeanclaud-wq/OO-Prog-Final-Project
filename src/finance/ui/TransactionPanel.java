@@ -1,3 +1,4 @@
+
 package src.finance.ui;
 
 import finance.model.Transaction;
@@ -49,7 +50,7 @@ public class TransactionPanel extends JPanel {
         addButton = new JButton("Add");
         updateButton = new JButton("Update");
         deleteButton = new JButton("Delete");
-        backButton = new JButton("Back to dashboard");
+        backButton = new JButton("Back to Menu");
 
         model = new DefaultTableModel(
             new String[]{"ID", "Type", "Category", "Amount", "Date", "Description"}, 0
@@ -79,9 +80,15 @@ public class TransactionPanel extends JPanel {
         form.add(row(new JLabel("Description"), descriptionField));
         form.add(row(addButton, updateButton, deleteButton));
 
+        backButton.setFont(new Font("SansSerif", Font.BOLD, 14));
+        backButton.setPreferredSize(new Dimension(0, 45));
+
+        JPanel bottomPanel = new JPanel(new BorderLayout());
+        bottomPanel.add(backButton, BorderLayout.CENTER);
+
         add(form, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
-        add(backButton, BorderLayout.SOUTH);
+        add(bottomPanel, BorderLayout.SOUTH);
     }
 
     private JPanel row(Component... items) {
@@ -230,14 +237,12 @@ public class TransactionPanel extends JPanel {
             JOptionPane.showMessageDialog(this, "Select a transaction first.");
             return;
         }
-
         Transaction t = transactions.get(index);
 
         int choice = JOptionPane.showConfirmDialog(
             this, "Delete this transaction?", "Confirm",
             JOptionPane.YES_NO_OPTION
         );
-
         if (choice == JOptionPane.YES_OPTION) {
             service.deleteTransaction(t.getTransactionId());
             refreshTable();
