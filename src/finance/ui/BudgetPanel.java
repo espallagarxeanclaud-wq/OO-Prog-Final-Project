@@ -9,13 +9,21 @@ import javax.swing.table.*;
 
 public class BudgetPanel extends JPanel{
     private final BudgetService budgetService;
-    private final JComboBox<String> categoryBox = new JComboBox<>(new String[]{"Education", "Household Bills", "Leisure"});
+    
+    private final JButton backButton = new JButton("Back to dashboard");
+    private final JComboBox<String> categoryBox = new JComboBox<>(new String[]{
+                                       "Food", "Transportation", "Education", "Bills",
+                                       "Entertainment", "Shopping", "Other Expenses"}
+                                        );
+                                        
     private final JTextField limitField = new JTextField(10);
     private final JComboBox<String> monthBox = new JComboBox<>();
     private final JComboBox<Integer> yearBox = new JComboBox<>();
     private final JComboBox<String> viewMonth = new JComboBox<>();
+    
     private final JButton add = new JButton("Add");
     private final JButton update = new JButton("Update");
+    
     private final JLabel feedback = new JLabel("Select a row to change its limit or delete it.", SwingConstants.CENTER);
     private final JButton delete = new JButton("Delete");
     private final JLabel summary = new JLabel("", SwingConstants.CENTER);
@@ -29,22 +37,23 @@ public class BudgetPanel extends JPanel{
         setLayout(new BorderLayout(10, 12));
         setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
         setupDates();
-        categoryBox.setEditable(true);
+        categoryBox.setEditable(false);
         JLabel title = new JLabel("Budgets", SwingConstants.CENTER);
         title.setFont(title.getFont().deriveFont(Font.BOLD, 28f));
 
         JPanel top = new JPanel(new GridLayout(0, 1, 0, 5));
         top.add(title);
-        top.add(row(new JLabel("Choose or type category"), categoryBox, new JLabel("Limit (PHP)"), limitField));
+        top.add(row(new JLabel("Category"), categoryBox, new JLabel("Limit (PHP)"), limitField));
         top.add(row(new JLabel("Budget year"), yearBox, new JLabel("Month"), monthBox));
         top.add(row(add, update, delete));
         top.add(row(new JLabel("Showing budgets for"), viewMonth));
         add(top, BorderLayout.NORTH);
         setupTable();
         add(new JScrollPane(budgetTable), BorderLayout.CENTER);
-        JPanel footer = new JPanel(new GridLayout(2, 1, 0, 8));
+        JPanel footer = new JPanel(new GridLayout(3, 1, 0, 8));
         footer.add(feedback);
         footer.add(summary);
+        footer.add(row(backButton));
         add(footer, BorderLayout.SOUTH);
 
         add.addActionListener(e -> saveBudget(null));
@@ -70,7 +79,11 @@ public class BudgetPanel extends JPanel{
         }
         return panel;
     }
-
+   
+    public JButton getBackButton() {
+      return backButton;  
+    }
+   
     private String currentMonth(){
         return String.format(Locale.ROOT, "%tY-%<tm", Calendar.getInstance());
     }
@@ -109,7 +122,6 @@ public class BudgetPanel extends JPanel{
             if(index >= 0){
                 Budget selectedBudget = rows.get(index);
                 categoryBox.setSelectedItem(selectedBudget.getCategory());
-                categoryBox.getEditor().setItem(selectedBudget.getCategory());
                 selectMonth(selectedBudget.getMonth());
                 limitField.setText(String.format(Locale.ROOT, "%.2f", selectedBudget.getLimit()));
                 feedback.setText("Change the limit and click Update, or click Delete.");
@@ -123,7 +135,7 @@ public class BudgetPanel extends JPanel{
     }
 
     private Budget readBudget(){
-        String category = categoryBox.getEditor().getItem().toString().trim();
+        String category = (String) categoryBox.getSelectedItem();
         String month = yearBox.getSelectedItem() + "-" + monthBox.getSelectedItem();
         String amount = limitField.getText().trim();
         if(category.isEmpty()){
@@ -175,7 +187,6 @@ public class BudgetPanel extends JPanel{
         delete.setEnabled(false);
         feedback.setText("Select a row to change its limit or delete it.");
         categoryBox.setSelectedIndex(0);
-        categoryBox.getEditor().setItem(categoryBox.getItemAt(0));
         limitField.setText("");
         selectMonth(month);
 

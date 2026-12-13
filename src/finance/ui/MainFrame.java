@@ -1,5 +1,8 @@
 package src.finance.ui;
+
+import finance.service.TransactionService;
 import src.finance.service.BudgetService;
+import src.finance.service.ReportService;
 
 import javax.swing.*;
 import java.awt.*;
@@ -42,10 +45,9 @@ public class MainFrame extends JFrame{
       
       
       Container mainBoard = getContentPane();
-      ReportPanel report = new ReportPanel();
-      BudgetService service = new BudgetService();
-      BudgetPanel budget = new BudgetPanel(service);
-      
+      TransactionService transactions = new TransactionService();
+      ReportPanel report = new ReportPanel(new ReportService(transactions));
+      BudgetPanel budget = new BudgetPanel(new BudgetService(transactions));
       
       transactionsButton.addActionListener(e -> {
          JOptionPane.showMessageDialog(this, "You clicked Transactions");
@@ -53,11 +55,18 @@ public class MainFrame extends JFrame{
       
       budgetsButton.addActionListener(e -> {
          setContentPane(budget);
-         relavalidate();
+         revalidate();
          repaint();
       });
       
+     budget.getBackButton().addActionListener(e -> {
+      setContentPane(mainBoard);
+      revalidate();
+      repaint();
+     });
+      
       reportsButton.addActionListener(e -> {
+         report.refreshReport();
          setContentPane(report);
          revalidate();
          repaint();
