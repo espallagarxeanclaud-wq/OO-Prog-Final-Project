@@ -52,6 +52,8 @@ public class TransactionPanel extends JPanel {
         deleteButton = new JButton("Delete");
         backButton = new JButton("Back to Menu");
 
+        backButton.setFont(new Font("SansSerif", Font.BOLD, 12));
+
         model = new DefaultTableModel(
             new String[]{"ID", "Type", "Category", "Amount", "Date", "Description"}, 0
         );
@@ -80,11 +82,8 @@ public class TransactionPanel extends JPanel {
         form.add(row(new JLabel("Description"), descriptionField));
         form.add(row(addButton, updateButton, deleteButton));
 
-        backButton.setFont(new Font("SansSerif", Font.BOLD, 14));
-        backButton.setPreferredSize(new Dimension(0, 45));
-
-        JPanel bottomPanel = new JPanel(new BorderLayout());
-        bottomPanel.add(backButton, BorderLayout.CENTER);
+        JPanel bottomPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
+        bottomPanel.add(backButton);
 
         add(form, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
@@ -237,12 +236,14 @@ public class TransactionPanel extends JPanel {
             JOptionPane.showMessageDialog(this, "Select a transaction first.");
             return;
         }
+
         Transaction t = transactions.get(index);
 
         int choice = JOptionPane.showConfirmDialog(
             this, "Delete this transaction?", "Confirm",
             JOptionPane.YES_NO_OPTION
         );
+
         if (choice == JOptionPane.YES_OPTION) {
             service.deleteTransaction(t.getTransactionId());
             refreshTable();
