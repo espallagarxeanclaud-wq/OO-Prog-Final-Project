@@ -78,21 +78,6 @@ public class MainFrame extends JFrame{
          repaint();
       });
       
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      /////
       add(titleSpace);
       add(buttonSpace);
       setSize(1200,800);

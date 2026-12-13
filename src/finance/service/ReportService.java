@@ -1,12 +1,8 @@
 package src.finance.service;
 
-import finance.model.Transaction;
-import finance.service.TransactionService;
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.YearMonth;
-import java.util.HashMap;
-import java.util.Map;
+import src.finance.model.Transaction;
+import src.finance.service.TransactionService;
+import java.util.ArrayList;
 
 public class ReportService {
     private final TransactionService transactions;
@@ -15,33 +11,57 @@ public class ReportService {
         this.transactions = transactions;
     }
 
-    public MonthlySummary summarize(YearMonth month) {
+    public MonthlySummary summarize(int year, int month) {
         MonthlySummary summary = new MonthlySummary();
-        for (Transaction tx : transactions.getTransactions()) {
-            YearMonth transactionMonth = YearMonth.from(LocalDate.parse(tx.getDate()));
-            if (!month.equals(transactionMonth)) continue;
+        String monthText = month < 10 ? "0" + month : String.valueOf(month);
+        String datePrefix = year + "-" + monthText + "-";
 
-            BigDecimal amount = BigDecimal.valueOf(tx.getAmount());
-            if ("Income".equals(tx.getType())) {
-                summary.income = summary.income.add(amount);
-            } else if ("Expense".equals(tx.getType())) {
-                summary.expenses = summary.expenses.add(amount);
-                summary.byCategory.merge(tx.getCategory(), amount, BigDecimal::add);
+        for (Transaction transaction : transactions.getTransactions()) {
+            if (transaction.getDate().startsWith(datePrefix)) {
+                summary.add(transaction);
             }
         }
         return summary;
     }
 
     public static class MonthlySummary {
-        private BigDecimal income = BigDecimal.ZERO;
-        private BigDecimal expenses = BigDecimal.ZERO;
-        private final Map<String, BigDecimal> byCategory = new HashMap<>();
+        private long incomeCentavos;
+        private long expenseCentavos;
+        private final ArrayList<Transaction> expenses = new ArrayList<>();
 
-        public BigDecimal getIncome() { return income; }
-        public BigDecimal getExpenses() { return expenses; }
-        public BigDecimal getNet() { return income.subtract(expenses); }
-        public BigDecimal getCategoryTotal(String category) {
-            return byCategory.getOrDefault(category, BigDecimal.ZERO);
+        private void add(Transaction transaction) {
+            long centavos = Math.round(transaction.getAmount() * 100);
+
+            if ("Income".equals(transaction.getType())) {
+                incomeCentavos += centavos;
+            } else if ("Expense".equals(transaction.getType())) {
+                expenseCentavos += centavos;
+                expenses.add(transaction);
+            }
+        }
+
+        public double getIncome() {
+            return incomeCentavos / 100.0;
+        }
+
+        public double getExpenses() {
+            return expenseCentavos / 100.0;
+        }
+
+        public double getNet() {
+            return (incomeCentavos - expenseCentavos) / 100.0;
+        }
+
+        public double getCategoryTotal(String category) {
+            long totalCentavos = 0;
+
+            for (Transaction expense : expenses) {
+                if (category.equals(expense.getCategory())) {
+                    totalCentavos += Math.round(expense.getAmount() * 100);
+                }
+            }
+
+            return totalCentavos / 100.0;
         }
     }
 }
