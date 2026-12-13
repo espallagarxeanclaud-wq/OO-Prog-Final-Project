@@ -1,7 +1,7 @@
 package src.finance.service;
 
-import src.finance.model.Transaction;
-import src.finance.service.TransactionService;
+import finance.model.Transaction;
+import finance.service.TransactionService;
 import java.util.ArrayList;
 
 public class ReportService {
