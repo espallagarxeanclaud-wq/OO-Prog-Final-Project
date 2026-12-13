@@ -6,6 +6,8 @@ import finance.service.TransactionService;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 
 public class TransactionPanel extends JPanel {
@@ -15,12 +17,16 @@ public class TransactionPanel extends JPanel {
     // Input fields
     private JTextField idField;
     private JTextField amountField;
-    private JTextField dateField;
     private JTextField descriptionField;
 
     // Dropdowns
     private JComboBox<String> typeBox;
     private JComboBox<String> categoryBox;
+
+    // Date dropdowns
+    private JComboBox<String> yearBox;
+    private JComboBox<String> monthBox;
+    private JComboBox<String> dayBox;
 
     // Buttons
     private JButton addButton;
@@ -56,7 +62,6 @@ public class TransactionPanel extends JPanel {
 
         idField = new JTextField(10);
         amountField = new JTextField(10);
-        dateField = new JTextField(10);
         descriptionField = new JTextField(15);
 
         typeBox = new JComboBox<String>(
@@ -64,6 +69,35 @@ public class TransactionPanel extends JPanel {
         );
 
         categoryBox = new JComboBox<String>();
+
+        // Creates date dropdowns
+        yearBox = new JComboBox<String>();
+        monthBox = new JComboBox<String>();
+        dayBox = new JComboBox<String>();
+
+        // Adds available years
+        for (int year = 2000; year <= 2035; year++) {
+            yearBox.addItem(String.valueOf(year));
+        }
+
+        // Adds months
+        for (int month = 1; month <= 12; month++) {
+            monthBox.addItem(String.format("%02d", month));
+        }
+
+        // Sets the initial date
+        LocalDate today = LocalDate.now();
+
+        yearBox.setSelectedItem(String.valueOf(today.getYear()));
+        monthBox.setSelectedItem(
+            String.format("%02d", today.getMonthValue())
+        );
+
+        updateDays();
+
+        dayBox.setSelectedItem(
+            String.format("%02d", today.getDayOfMonth())
+        );
 
         addButton = new JButton("Add");
         updateButton = new JButton("Update");
@@ -105,7 +139,12 @@ public class TransactionPanel extends JPanel {
         ));
 
         topPanel.add(createRow(
-            new JLabel("Date (YYYY-MM-DD)"), dateField,
+            new JLabel("Year"), yearBox,
+            new JLabel("Month"), monthBox,
+            new JLabel("Day"), dayBox
+        ));
+
+        topPanel.add(createRow(
             new JLabel("Description"), descriptionField
         ));
 
@@ -148,6 +187,10 @@ public class TransactionPanel extends JPanel {
 
         typeBox.addActionListener(e -> setupCategories());
 
+        yearBox.addActionListener(e -> updateDays());
+
+        monthBox.addActionListener(e -> updateDays());
+
         addButton.addActionListener(e -> addTransaction());
 
         updateButton.addActionListener(e -> updateTransaction());
@@ -176,7 +219,24 @@ public class TransactionPanel extends JPanel {
                 categoryBox.setSelectedItem(selected.getCategory());
 
                 amountField.setText(String.valueOf(selected.getAmount()));
-                dateField.setText(selected.getDate());
+
+                // Loads the selected transaction date
+                LocalDate date = LocalDate.parse(selected.getDate());
+
+                yearBox.setSelectedItem(
+                    String.valueOf(date.getYear())
+                );
+
+                monthBox.setSelectedItem(
+                    String.format("%02d", date.getMonthValue())
+                );
+
+                updateDays();
+
+                dayBox.setSelectedItem(
+                    String.format("%02d", date.getDayOfMonth())
+                );
+
                 descriptionField.setText(selected.getDescription());
 
                 updateButton.setEnabled(true);
@@ -214,6 +274,59 @@ public class TransactionPanel extends JPanel {
         }
     }
 
+    // Updates the available days depending on the selected month and year
+    private void updateDays() {
+
+        if (yearBox.getSelectedItem() == null ||
+            monthBox.getSelectedItem() == null) {
+            return;
+        }
+
+        int selectedDay = 1;
+
+        if (dayBox.getSelectedItem() != null) {
+            selectedDay = Integer.parseInt(
+                (String) dayBox.getSelectedItem()
+            );
+        }
+
+        int year = Integer.parseInt(
+            (String) yearBox.getSelectedItem()
+        );
+
+        int month = Integer.parseInt(
+            (String) monthBox.getSelectedItem()
+        );
+
+        YearMonth selectedMonth = YearMonth.of(year, month);
+
+        int daysInMonth = selectedMonth.lengthOfMonth();
+
+        dayBox.removeAllItems();
+
+        for (int day = 1; day <= daysInMonth; day++) {
+            dayBox.addItem(String.format("%02d", day));
+        }
+
+        if (selectedDay > daysInMonth) {
+            selectedDay = daysInMonth;
+        }
+
+        dayBox.setSelectedItem(
+            String.format("%02d", selectedDay)
+        );
+    }
+
+    // Gets the selected date in YYYY-MM-DD format
+    private String getSelectedDate() {
+
+        String year = (String) yearBox.getSelectedItem();
+        String month = (String) monthBox.getSelectedItem();
+        String day = (String) dayBox.getSelectedItem();
+
+        return year + "-" + month + "-" + day;
+    }
+
     // Adds a new transaction
     private void addTransaction() {
 
@@ -222,10 +335,10 @@ public class TransactionPanel extends JPanel {
             String id = idField.getText().trim();
             String type = (String) typeBox.getSelectedItem();
             String category = (String) categoryBox.getSelectedItem();
-            String date = dateField.getText().trim();
+            String date = getSelectedDate();
             String description = descriptionField.getText().trim();
 
-            if (id.isEmpty() || date.isEmpty() || description.isEmpty()
+            if (id.isEmpty() || description.isEmpty()
                 || amountField.getText().trim().isEmpty()) {
 
                 throw new IllegalArgumentException(
@@ -291,10 +404,10 @@ public class TransactionPanel extends JPanel {
             String id = idField.getText().trim();
             String type = (String) typeBox.getSelectedItem();
             String category = (String) categoryBox.getSelectedItem();
-            String date = dateField.getText().trim();
+            String date = getSelectedDate();
             String description = descriptionField.getText().trim();
 
-            if (id.isEmpty() || date.isEmpty() || description.isEmpty()
+            if (id.isEmpty() || description.isEmpty()
                 || amountField.getText().trim().isEmpty()) {
 
                 throw new IllegalArgumentException(
@@ -417,8 +530,22 @@ public class TransactionPanel extends JPanel {
         idField.setEditable(true);
 
         amountField.setText("");
-        dateField.setText("");
         descriptionField.setText("");
+
+        // Resets date to today's date
+        LocalDate today = LocalDate.now();
+
+        yearBox.setSelectedItem(String.valueOf(today.getYear()));
+
+        monthBox.setSelectedItem(
+            String.format("%02d", today.getMonthValue())
+        );
+
+        updateDays();
+
+        dayBox.setSelectedItem(
+            String.format("%02d", today.getDayOfMonth())
+        );
 
         transactionTable.clearSelection();
 
