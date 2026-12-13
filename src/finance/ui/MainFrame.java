@@ -1,10 +1,11 @@
-
 package src.finance.ui;
+
+import finance.service.TransactionService;
+import src.finance.service.BudgetService;
+import src.finance.service.ReportService;
 
 import javax.swing.*;
 import java.awt.*;
-
-import finance.service.TransactionService;
 
 public class MainFrame extends JFrame {
 
@@ -57,9 +58,10 @@ public class MainFrame extends JFrame {
         TransactionService transactionService = new TransactionService();
 
         // Panels
-        ReportPanel report = new ReportPanel();
+        ReportPanel report = new ReportPanel(new ReportService(transactionService));
+        BudgetPanel budget = new BudgetPanel(new BudgetService(transactionService));
         TransactionPanel transaction = new TransactionPanel(transactionService);
-
+        
         // Transactions button
         transactionsButton.addActionListener(e -> {
 
@@ -69,24 +71,32 @@ public class MainFrame extends JFrame {
             revalidate();
             repaint();
         });
-
+         
+        // Back to dashboard from Transactions
+        transaction.getBackButton().addActionListener(e -> {
+            setContentPane(mainBoard);
+            revalidate();
+            repaint();
+        }); 
+        
         // Budgets button
         budgetsButton.addActionListener(e -> {
-            JOptionPane.showMessageDialog(this, "You clicked Budgets");
-        });
-
-        // Reports button
-        reportsButton.addActionListener(e -> {
-
-            setContentPane(report);
+            setContentPane(budget);
             revalidate();
             repaint();
         });
-
-        // Back to dashboard from Transactions
-        transaction.getBackButton().addActionListener(e -> {
-
+         
+        // Back to dashboard from Budget
+        budget.getBackButton().addActionListener(e -> {
             setContentPane(mainBoard);
+            revalidate();
+            repaint();
+        });
+        
+        // Reports button
+        reportsButton.addActionListener(e -> {
+            report.refreshReport();
+            setContentPane(report);
             revalidate();
             repaint();
         });
@@ -108,3 +118,4 @@ public class MainFrame extends JFrame {
         setLocationRelativeTo(null);
     }
 }
+
