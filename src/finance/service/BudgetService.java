@@ -1,7 +1,7 @@
-package finance.service;
+package src.finance.service;
 
-import finance.model.Budget;
-import finance.model.Transaction;
+import src.finance.model.Budget;
+import src.finance.model.Transaction;
 import java.util.ArrayList;
 
 public class BudgetService{

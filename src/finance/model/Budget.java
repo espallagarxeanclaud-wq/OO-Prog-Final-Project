@@ -1,4 +1,4 @@
-package finance.model;
+package src.finance.model;
 
 public class Budget{
     private String category;

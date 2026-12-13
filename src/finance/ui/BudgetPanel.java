@@ -1,7 +1,7 @@
-package finance.ui;
+package src.finance.ui;
 
-import finance.model.Budget;
-import finance.service.BudgetService;
+import src.finance.model.Budget;
+import src.finance.service.BudgetService;
 import java.awt.*;
 import java.util.*;
 import javax.swing.*;
