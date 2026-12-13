@@ -1,4 +1,3 @@
-
 package src.finance.ui;
 
 import finance.model.Transaction;
