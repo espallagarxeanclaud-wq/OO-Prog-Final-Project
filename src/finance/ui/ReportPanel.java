@@ -70,6 +70,24 @@ public class ReportPanel extends JPanel {
         body.add(monthBar, BorderLayout.NORTH);
         body.add(totals, BorderLayout.CENTER);
         body.add(categoryPanel, BorderLayout.SOUTH);
+        
+        Font rowFont = new Font("SansSerif", Font.PLAIN, 20);
+        Font headingFont = new Font("SansSerif", Font.BOLD, 20);
+
+        for (JPanel section : new JPanel[] {totals, categoryPanel}) {
+             for (Component label : section.getComponents()) {
+             label.setFont(rowFont);
+        }
+
+        javax.swing.border.TitledBorder border = (javax.swing.border.TitledBorder) section.getBorder();
+            border.setTitleFont(headingFont);
+        }
+
+        monthLabel.setFont(headingFont);
+        previous.setFont(rowFont);
+        next.setFont(rowFont);
+
+        body.setPreferredSize(new Dimension(600, body.getPreferredSize().height));
 
         JPanel middle = new JPanel(new FlowLayout(FlowLayout.CENTER));
         middle.add(body);

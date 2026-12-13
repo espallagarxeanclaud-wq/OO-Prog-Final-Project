@@ -2,583 +2,284 @@ package src.finance.ui;
 
 import finance.model.Transaction;
 import finance.service.TransactionService;
-
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.util.ArrayList;
 
 public class TransactionPanel extends JPanel {
 
-    private TransactionService transactionService;
-
-    // Input fields
-    private JTextField idField;
-    private JTextField amountField;
-    private JTextField descriptionField;
-
-    // Dropdowns
-    private JComboBox<String> typeBox;
-    private JComboBox<String> categoryBox;
-
-    // Date dropdowns
-    private JComboBox<String> yearBox;
-    private JComboBox<String> monthBox;
-    private JComboBox<String> dayBox;
-
-    // Buttons
-    private JButton addButton;
-    private JButton updateButton;
-    private JButton deleteButton;
-    private JButton backButton;
-
-    // Table
-    private DefaultTableModel tableModel;
-    private JTable transactionTable;
-
+    private TransactionService service;
     private ArrayList<Transaction> transactions;
 
-    // Constructor
-    public TransactionPanel(TransactionService transactionService) {
+    private JTextField idField, amountField, descriptionField;
+    private JComboBox<String> typeBox, categoryBox;
+    private JComboBox<String> yearBox, monthBox, dayBox;
+    private JButton addButton, updateButton, deleteButton, backButton;
+    private JTable table;
+    private DefaultTableModel model;
 
-        this.transactionService = transactionService;
+    public TransactionPanel(TransactionService service) {
+        this.service = service;
+        transactions = new ArrayList<>();
 
         setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(15, 20, 15, 20));
 
-        transactions = new ArrayList<Transaction>();
+        idField = new JTextField(8);
+        idField.setEditable(false);
+        amountField = new JTextField(8);
+        descriptionField = new JTextField(12);
 
-        createComponents();
-        createLayout();
-        addActions();
+        typeBox = new JComboBox<>(new String[]{"Income", "Expense"});
+        categoryBox = new JComboBox<>();
 
-        refreshTable();
-    }
+        yearBox = new JComboBox<>();
+        monthBox = new JComboBox<>();
+        dayBox = new JComboBox<>();
 
-    // Creates GUI components
-    private void createComponents() {
+        for (int i = 0; i <= 35; i++)
+            yearBox.addItem(String.format("%02d", i));
 
-        idField = new JTextField(10);
-        amountField = new JTextField(10);
-        descriptionField = new JTextField(15);
-
-        typeBox = new JComboBox<String>(
-            new String[]{"Income", "Expense"}
-        );
-
-        categoryBox = new JComboBox<String>();
-
-        // Creates date dropdowns
-        yearBox = new JComboBox<String>();
-        monthBox = new JComboBox<String>();
-        dayBox = new JComboBox<String>();
-
-        // Adds available years
-        for (int year = 2000; year <= 2035; year++) {
-            yearBox.addItem(String.valueOf(year));
-        }
-
-        // Adds months
-        for (int month = 1; month <= 12; month++) {
-            monthBox.addItem(String.format("%02d", month));
-        }
-
-        // Sets the initial date
-        LocalDate today = LocalDate.now();
-
-        yearBox.setSelectedItem(String.valueOf(today.getYear()));
-        monthBox.setSelectedItem(
-            String.format("%02d", today.getMonthValue())
-        );
+        for (int i = 1; i <= 12; i++)
+            monthBox.addItem(String.format("%02d", i));
 
         updateDays();
-
-        dayBox.setSelectedItem(
-            String.format("%02d", today.getDayOfMonth())
-        );
 
         addButton = new JButton("Add");
         updateButton = new JButton("Update");
         deleteButton = new JButton("Delete");
-        backButton = new JButton("Back to dashboard");
+        backButton = new JButton("Back to Menu");
 
-        tableModel = new DefaultTableModel(
-            new String[]{
-                "ID", "Type", "Category",
-                "Amount", "Date", "Description"
-            }, 0
+        backButton.setFont(new Font("SansSerif", Font.BOLD, 12));
+
+        model = new DefaultTableModel(
+            new String[]{"ID", "Type", "Category", "Amount", "Date", "Description"}, 0
         );
+        table = new JTable(model);
 
-        transactionTable = new JTable(tableModel);
+        createLayout();
+        setupCategories();
+        addActions();
+        refreshTable();
+        clearFields();
     }
 
-    // Creates the panel layout
     private void createLayout() {
-
-        JLabel title = new JLabel(
-            "Transactions",
-            SwingConstants.CENTER
-        );
-
+        JLabel title = new JLabel("Transactions", SwingConstants.CENTER);
         title.setFont(new Font("SansSerif", Font.BOLD, 28));
 
-        JPanel topPanel = new JPanel(new GridLayout(0, 1, 5, 5));
+        JPanel form = new JPanel(new GridLayout(0, 1, 5, 5));
+        form.add(title);
+        form.add(row(new JLabel("ID"), idField,
+                     new JLabel("Type"), typeBox));
+        form.add(row(new JLabel("Category"), categoryBox,
+                     new JLabel("Amount"), amountField));
+        form.add(row(new JLabel("Year"), yearBox,
+                     new JLabel("Month"), monthBox,
+                     new JLabel("Day"), dayBox));
+        form.add(row(new JLabel("Description"), descriptionField));
+        form.add(row(addButton, updateButton, deleteButton));
 
-        topPanel.add(title);
-
-        topPanel.add(createRow(
-            new JLabel("Transaction ID"), idField,
-            new JLabel("Type"), typeBox
-        ));
-
-        topPanel.add(createRow(
-            new JLabel("Category"), categoryBox,
-            new JLabel("Amount (PHP)"), amountField
-        ));
-
-        topPanel.add(createRow(
-            new JLabel("Year"), yearBox,
-            new JLabel("Month"), monthBox,
-            new JLabel("Day"), dayBox
-        ));
-
-        topPanel.add(createRow(
-            new JLabel("Description"), descriptionField
-        ));
-
-        topPanel.add(createRow(
-            addButton, updateButton, deleteButton
-        ));
-
-        add(topPanel, BorderLayout.NORTH);
-
-        transactionTable.setDefaultEditor(Object.class, null);
-        transactionTable.setSelectionMode(
-            ListSelectionModel.SINGLE_SELECTION
-        );
-        transactionTable.setRowHeight(28);
-
-        add(new JScrollPane(transactionTable), BorderLayout.CENTER);
-
-        JPanel bottomPanel = new JPanel();
+        JPanel bottomPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
         bottomPanel.add(backButton);
 
+        add(form, BorderLayout.NORTH);
+        add(new JScrollPane(table), BorderLayout.CENTER);
         add(bottomPanel, BorderLayout.SOUTH);
-
-        setupCategories();
     }
 
-    // Creates a row of components
-    private JPanel createRow(Component... components) {
-
+    private JPanel row(Component... items) {
         JPanel panel = new JPanel();
-
-        for (Component component : components) {
-            panel.add(component);
-        }
-
+        for (Component item : items)
+            panel.add(item);
         return panel;
     }
 
-    // Adds button and dropdown actions
+    private void setupCategories() {
+        categoryBox.removeAllItems();
+
+        String[] categories;
+
+        if (typeBox.getSelectedItem().equals("Income"))
+            categories = new String[]{"Allowance", "Salary", "Business", "Other Income"};
+        else
+            categories = new String[]{"Food", "Transportation", "Education",
+                "Bills", "Entertainment", "Shopping", "Other Expenses"};
+
+        for (String category : categories)
+            categoryBox.addItem(category);
+    }
+
+    private String generateID() {
+        int highest = 0;
+
+        for (Transaction t : service.getTransactions()) {
+            try {
+                int id = Integer.parseInt(t.getTransactionId());
+                if (id > highest)
+                    highest = id;
+            } catch (NumberFormatException e) {
+                // Ignore invalid IDs
+            }
+        }
+
+        return String.format("%04d", highest + 1);
+    }
+
+    private void updateDays() {
+        if (yearBox.getSelectedItem() == null ||
+            monthBox.getSelectedItem() == null)
+            return;
+
+        int month = Integer.parseInt((String) monthBox.getSelectedItem());
+        int days = 31;
+
+        if (month == 4 || month == 6 || month == 9 || month == 11)
+            days = 30;
+        else if (month == 2)
+            days = 28;
+
+        dayBox.removeAllItems();
+
+        for (int i = 1; i <= days; i++)
+            dayBox.addItem(String.format("%02d", i));
+    }
+
+    private String getDate() {
+        return "20" + yearBox.getSelectedItem() + "-"
+            + monthBox.getSelectedItem() + "-"
+            + dayBox.getSelectedItem();
+    }
+
     private void addActions() {
-
         typeBox.addActionListener(e -> setupCategories());
-
         yearBox.addActionListener(e -> updateDays());
-
         monthBox.addActionListener(e -> updateDays());
 
-        addButton.addActionListener(e -> addTransaction());
-
-        updateButton.addActionListener(e -> updateTransaction());
-
+        addButton.addActionListener(e -> saveTransaction(false));
+        updateButton.addActionListener(e -> saveTransaction(true));
         deleteButton.addActionListener(e -> deleteTransaction());
 
         updateButton.setEnabled(false);
         deleteButton.setEnabled(false);
 
-        transactionTable.getSelectionModel().addListSelectionListener(e -> {
+        table.getSelectionModel().addListSelectionListener(e -> {
+            if (e.getValueIsAdjusting()) return;
 
-            if (e.getValueIsAdjusting()) {
-                return;
-            }
-
-            int index = transactionTable.getSelectedRow();
+            int index = table.getSelectedRow();
 
             if (index >= 0 && index < transactions.size()) {
+                Transaction t = transactions.get(index);
 
-                Transaction selected = transactions.get(index);
+                idField.setText(t.getTransactionId());
+                typeBox.setSelectedItem(t.getType());
+                categoryBox.setSelectedItem(t.getCategory());
+                amountField.setText(String.valueOf(t.getAmount()));
+                descriptionField.setText(t.getDescription());
 
-                idField.setText(selected.getTransactionId());
-                idField.setEditable(false);
-
-                typeBox.setSelectedItem(selected.getType());
-                categoryBox.setSelectedItem(selected.getCategory());
-
-                amountField.setText(String.valueOf(selected.getAmount()));
-
-                // Loads the selected transaction date
-                LocalDate date = LocalDate.parse(selected.getDate());
-
-                yearBox.setSelectedItem(
-                    String.valueOf(date.getYear())
-                );
-
-                monthBox.setSelectedItem(
-                    String.format("%02d", date.getMonthValue())
-                );
-
+                String[] date = t.getDate().split("-");
+                yearBox.setSelectedItem(date[0].substring(2));
+                monthBox.setSelectedItem(date[1]);
                 updateDays();
-
-                dayBox.setSelectedItem(
-                    String.format("%02d", date.getDayOfMonth())
-                );
-
-                descriptionField.setText(selected.getDescription());
+                dayBox.setSelectedItem(date[2]);
 
                 updateButton.setEnabled(true);
                 deleteButton.setEnabled(true);
-
-            } else {
-
-                updateButton.setEnabled(false);
-                deleteButton.setEnabled(false);
             }
         });
     }
 
-    // Sets categories depending on transaction type
-    private void setupCategories() {
+    private void saveTransaction(boolean updating) {
+        try {
+            String id = updating ? idField.getText() : generateID();
+            String amountText = amountField.getText().trim();
+            String description = descriptionField.getText().trim();
 
-        categoryBox.removeAllItems();
+            if (amountText.isEmpty() || description.isEmpty())
+                throw new IllegalArgumentException("Please fill in all fields.");
 
-        if ("Income".equals(typeBox.getSelectedItem())) {
+            if (!amountText.matches("[0-9]+(\\.[0-9]{1,2})?"))
+                throw new IllegalArgumentException("Enter a valid amount.");
 
-            categoryBox.addItem("Allowance");
-            categoryBox.addItem("Salary");
-            categoryBox.addItem("Business");
-            categoryBox.addItem("Other Income");
+            double amount = Double.parseDouble(amountText);
 
-        } else {
+            Transaction t = new Transaction(
+                id, (String) typeBox.getSelectedItem(),
+                (String) categoryBox.getSelectedItem(),
+                amount, getDate(), description
+            );
 
-            categoryBox.addItem("Food");
-            categoryBox.addItem("Transportation");
-            categoryBox.addItem("Education");
-            categoryBox.addItem("Bills");
-            categoryBox.addItem("Entertainment");
-            categoryBox.addItem("Shopping");
-            categoryBox.addItem("Other Expenses");
+            if (updating) {
+                if (!service.updateTransaction(id, t))
+                    throw new IllegalArgumentException("Transaction not found.");
+            } else {
+                service.addTransaction(t);
+            }
+
+            JOptionPane.showMessageDialog(this,
+                updating ? "Transaction updated!" : "Transaction added!");
+
+            refreshTable();
+            clearFields();
+
+        } catch (IllegalArgumentException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage());
         }
     }
 
-    // Updates the available days depending on the selected month and year
-    private void updateDays() {
+    private void deleteTransaction() {
+        int index = table.getSelectedRow();
 
-        if (yearBox.getSelectedItem() == null ||
-            monthBox.getSelectedItem() == null) {
+        if (index < 0) {
+            JOptionPane.showMessageDialog(this, "Select a transaction first.");
             return;
         }
 
-        int selectedDay = 1;
+        Transaction t = transactions.get(index);
 
-        if (dayBox.getSelectedItem() != null) {
-            selectedDay = Integer.parseInt(
-                (String) dayBox.getSelectedItem()
-            );
-        }
-
-        int year = Integer.parseInt(
-            (String) yearBox.getSelectedItem()
+        int choice = JOptionPane.showConfirmDialog(
+            this, "Delete this transaction?", "Confirm",
+            JOptionPane.YES_NO_OPTION
         );
 
-        int month = Integer.parseInt(
-            (String) monthBox.getSelectedItem()
-        );
-
-        YearMonth selectedMonth = YearMonth.of(year, month);
-
-        int daysInMonth = selectedMonth.lengthOfMonth();
-
-        dayBox.removeAllItems();
-
-        for (int day = 1; day <= daysInMonth; day++) {
-            dayBox.addItem(String.format("%02d", day));
-        }
-
-        if (selectedDay > daysInMonth) {
-            selectedDay = daysInMonth;
-        }
-
-        dayBox.setSelectedItem(
-            String.format("%02d", selectedDay)
-        );
-    }
-
-    // Gets the selected date in YYYY-MM-DD format
-    private String getSelectedDate() {
-
-        String year = (String) yearBox.getSelectedItem();
-        String month = (String) monthBox.getSelectedItem();
-        String day = (String) dayBox.getSelectedItem();
-
-        return year + "-" + month + "-" + day;
-    }
-
-    // Adds a new transaction
-    private void addTransaction() {
-
-        try {
-
-            String id = idField.getText().trim();
-            String type = (String) typeBox.getSelectedItem();
-            String category = (String) categoryBox.getSelectedItem();
-            String date = getSelectedDate();
-            String description = descriptionField.getText().trim();
-
-            if (id.isEmpty() || description.isEmpty()
-                || amountField.getText().trim().isEmpty()) {
-
-                throw new IllegalArgumentException(
-                    "Please fill in all fields."
-                );
-            }
-
-            String amountText = amountField.getText().trim();
-
-            if (!amountText.matches("[0-9]+(\\.[0-9]{1,2})?")) {
-                throw new IllegalArgumentException(
-                    "Enter a valid amount with up to two decimal places."
-                );
-            }
-
-            double amount = Double.parseDouble(amountText);
-
-            Transaction transaction = new Transaction(
-                id, type, category, amount, date, description
-            );
-
-            transactionService.addTransaction(transaction);
-
-            JOptionPane.showMessageDialog(
-                this,
-                "Transaction added successfully!"
-            );
-
-            clearFields();
+        if (choice == JOptionPane.YES_OPTION) {
+            service.deleteTransaction(t.getTransactionId());
             refreshTable();
-
-        } catch (NumberFormatException error) {
-
-            JOptionPane.showMessageDialog(
-                this,
-                "Please enter a valid amount."
-            );
-
-        } catch (IllegalArgumentException error) {
-
-            JOptionPane.showMessageDialog(
-                this,
-                error.getMessage()
-            );
+            clearFields();
         }
     }
 
-    // Updates an existing transaction
-    private void updateTransaction() {
-
-        try {
-
-            int index = transactionTable.getSelectedRow();
-
-            if (index < 0 || index >= transactions.size()) {
-                throw new IllegalArgumentException(
-                    "Please select a transaction first."
-                );
-            }
-
-            String oldId = transactions.get(index).getTransactionId();
-
-            String id = idField.getText().trim();
-            String type = (String) typeBox.getSelectedItem();
-            String category = (String) categoryBox.getSelectedItem();
-            String date = getSelectedDate();
-            String description = descriptionField.getText().trim();
-
-            if (id.isEmpty() || description.isEmpty()
-                || amountField.getText().trim().isEmpty()) {
-
-                throw new IllegalArgumentException(
-                    "Please fill in all fields."
-                );
-            }
-
-            String amountText = amountField.getText().trim();
-
-            if (!amountText.matches("[0-9]+(\\.[0-9]{1,2})?")) {
-                throw new IllegalArgumentException(
-                    "Enter a valid amount with up to two decimal places."
-                );
-            }
-
-            double amount = Double.parseDouble(amountText);
-
-            Transaction updatedTransaction = new Transaction(
-                id, type, category, amount, date, description
-            );
-
-            boolean updated = transactionService.updateTransaction(
-                oldId, updatedTransaction
-            );
-
-            if (updated) {
-
-                JOptionPane.showMessageDialog(
-                    this,
-                    "Transaction updated successfully!"
-                );
-
-                clearFields();
-                refreshTable();
-
-            } else {
-
-                JOptionPane.showMessageDialog(
-                    this,
-                    "Transaction not found."
-                );
-            }
-
-        } catch (NumberFormatException error) {
-
-            JOptionPane.showMessageDialog(
-                this,
-                "Please enter a valid amount."
-            );
-
-        } catch (IllegalArgumentException error) {
-
-            JOptionPane.showMessageDialog(
-                this,
-                error.getMessage()
-            );
-        }
-    }
-
-    // Deletes an existing transaction
-    private void deleteTransaction() {
-
-        try {
-
-            int index = transactionTable.getSelectedRow();
-
-            if (index < 0 || index >= transactions.size()) {
-                throw new IllegalArgumentException(
-                    "Please select a transaction first."
-                );
-            }
-
-            Transaction selected = transactions.get(index);
-
-            int choice = JOptionPane.showConfirmDialog(
-                this,
-                "Are you sure you want to delete this transaction?",
-                "Confirm Delete",
-                JOptionPane.YES_NO_OPTION
-            );
-
-            if (choice == JOptionPane.YES_OPTION) {
-
-                boolean deleted = transactionService.deleteTransaction(
-                    selected.getTransactionId()
-                );
-
-                if (deleted) {
-
-                    JOptionPane.showMessageDialog(
-                        this,
-                        "Transaction deleted successfully!"
-                    );
-
-                    clearFields();
-                    refreshTable();
-
-                } else {
-
-                    JOptionPane.showMessageDialog(
-                        this,
-                        "Transaction not found."
-                    );
-                }
-            }
-
-        } catch (IllegalArgumentException error) {
-
-            JOptionPane.showMessageDialog(
-                this,
-                error.getMessage()
-            );
-        }
-    }
-
-    // Clears the input fields
     private void clearFields() {
-
-        idField.setText("");
-        idField.setEditable(true);
-
+        idField.setText(generateID());
         amountField.setText("");
         descriptionField.setText("");
 
-        // Resets date to today's date
         LocalDate today = LocalDate.now();
-
-        yearBox.setSelectedItem(String.valueOf(today.getYear()));
-
-        monthBox.setSelectedItem(
-            String.format("%02d", today.getMonthValue())
-        );
-
+        yearBox.setSelectedItem(String.format("%02d", today.getYear() % 100));
+        monthBox.setSelectedItem(String.format("%02d", today.getMonthValue()));
         updateDays();
+        dayBox.setSelectedItem(String.format("%02d", today.getDayOfMonth()));
 
-        dayBox.setSelectedItem(
-            String.format("%02d", today.getDayOfMonth())
-        );
-
-        transactionTable.clearSelection();
-
+        table.clearSelection();
         updateButton.setEnabled(false);
         deleteButton.setEnabled(false);
     }
 
-    // Refreshes the transaction table
     public void refreshTable() {
+        model.setRowCount(0);
+        transactions = new ArrayList<>(service.getTransactions());
 
-        tableModel.setRowCount(0);
+        for (Transaction t : transactions) {
+            String date = t.getDate().substring(2).replace("-", "/");
 
-        transactions = new ArrayList<Transaction>(
-            transactionService.getTransactions()
-        );
-
-        for (Transaction transaction : transactions) {
-
-            tableModel.addRow(new Object[]{
-                transaction.getTransactionId(),
-                transaction.getType(),
-                transaction.getCategory(),
-                String.format("%.2f", transaction.getAmount()),
-                transaction.getDate(),
-                transaction.getDescription()
+            model.addRow(new Object[]{
+                t.getTransactionId(), t.getType(), t.getCategory(),
+                t.getAmount(), date, t.getDescription()
             });
         }
-
-        updateButton.setEnabled(false);
-        deleteButton.setEnabled(false);
     }
 
-    // Returns the dashboard button
     public JButton getBackButton() {
         return backButton;
     }
