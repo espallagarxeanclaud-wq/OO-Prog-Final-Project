@@ -15,6 +15,8 @@ public class BudgetPanel extends JPanel{
     private final JComboBox<Integer> yearBox = new JComboBox<>();
     private final JComboBox<String> viewMonth = new JComboBox<>();
     private final JButton add = new JButton("Add");
+    private final JButton update = new JButton("Update");
+    private final JLabel feedback = new JLabel("Select a row to change its limit or delete it.", SwingConstants.CENTER);
     private final JButton delete = new JButton("Delete");
     private final JLabel summary = new JLabel("", SwingConstants.CENTER);
     private final DefaultTableModel table = new DefaultTableModel(new String[]{"Category", "Limit", "Remaining"}, 0);
@@ -35,17 +37,22 @@ public class BudgetPanel extends JPanel{
         top.add(title);
         top.add(row(new JLabel("Choose or type category"), categoryBox, new JLabel("Limit (PHP)"), limitField));
         top.add(row(new JLabel("Budget year"), yearBox, new JLabel("Month"), monthBox));
-        top.add(row(add, delete));
+        top.add(row(add, update, delete));
         top.add(row(new JLabel("Showing budgets for"), viewMonth));
         add(top, BorderLayout.NORTH);
         setupTable();
         add(new JScrollPane(budgetTable), BorderLayout.CENTER);
-        add(summary, BorderLayout.SOUTH);
+        JPanel footer = new JPanel(new GridLayout(2, 1, 0, 8));
+        footer.add(feedback);
+        footer.add(summary);
+        add(footer, BorderLayout.SOUTH);
 
-        add.addActionListener(e -> addBudget());
+        add.addActionListener(e -> saveBudget(null));
+        update.addActionListener(e -> saveBudget(rows.get(budgetTable.getSelectedRow())));
         delete.addActionListener(e -> {
             budgetService.deleteBudget(rows.get(budgetTable.getSelectedRow()));
             refreshView();
+            feedback.setText("Budget deleted successfully.");
         });
         viewMonth.addActionListener(e -> refreshView());
         addHierarchyListener(e -> {
@@ -95,8 +102,19 @@ public class BudgetPanel extends JPanel{
                 setForeground(remaining <= 0 ? new Color(180, 0, 0) : budgetTable.getForeground());
             }
         });
-        budgetTable.getSelectionModel().addListSelectionListener(e ->
-                delete.setEnabled(budgetTable.getSelectedRow() >= 0));
+        budgetTable.getSelectionModel().addListSelectionListener(e -> {
+            int index = budgetTable.getSelectedRow();
+            update.setEnabled(index >= 0);
+            delete.setEnabled(index >= 0);
+            if(index >= 0){
+                Budget selectedBudget = rows.get(index);
+                categoryBox.setSelectedItem(selectedBudget.getCategory());
+                categoryBox.getEditor().setItem(selectedBudget.getCategory());
+                selectMonth(selectedBudget.getMonth());
+                limitField.setText(String.format(Locale.ROOT, "%.2f", selectedBudget.getLimit()));
+                feedback.setText("Change the limit and click Update, or click Delete.");
+            }
+        });
     }
 
     private void selectMonth(String month){
@@ -124,11 +142,22 @@ public class BudgetPanel extends JPanel{
         return new Budget(category, Math.round(limit * 100) / 100.0, month);
     }
 
-    private void addBudget(){
+    private void saveBudget(Budget original){
+        feedback.setText(" ");
         try{
             Budget budget = readBudget();
-            budgetService.addBudget(budget);
-            viewMonth.setSelectedItem(budget.getMonth());
+            if(original == null){
+                budgetService.addBudget(budget);
+                viewMonth.setSelectedItem(budget.getMonth());
+                feedback.setText("Budget added successfully.");
+            }else{
+                if(!original.getCategory().equals(budget.getCategory()) || !original.getMonth().equals(budget.getMonth())){
+                    throw new IllegalArgumentException("Update changes only the limit. Use Add for a new category or month.");
+                }
+                budgetService.updateBudget(original, budget);
+                refreshView();
+                feedback.setText("Budget updated successfully.");
+            }
         }catch(IllegalArgumentException error){
             JOptionPane.showMessageDialog(this, error.getMessage(), "Budget", JOptionPane.ERROR_MESSAGE);
         }
@@ -142,7 +171,9 @@ public class BudgetPanel extends JPanel{
         String month = (String) viewMonth.getSelectedItem();
         budgetTable.clearSelection();
         table.setRowCount(0);
+        update.setEnabled(false);
         delete.setEnabled(false);
+        feedback.setText("Select a row to change its limit or delete it.");
         categoryBox.setSelectedIndex(0);
         categoryBox.getEditor().setItem(categoryBox.getItemAt(0));
         limitField.setText("");
